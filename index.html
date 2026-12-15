@@ -1,1 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive 2D/3D World Map Explorer</title>
+<script src="https://tailwindcss.com"></script>
+<link href="https://unpkg.com" rel="stylesheet" />
+<script src="https://unpkg.com"></script>
+<link href="https://googleapis.com" rel="stylesheet">
+<style>
+  body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; margin: 0; padding: 0; overflow: hidden; }
+  #map { position: absolute; top: 0; bottom: 0; width: 100%; height: 100%; }
+  .glass { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.4); }
+  .dark-mode .glass { background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(255, 255, 255, 0.12); color: #f8fafc; }
+  .buy-btn { background: linear-gradient(135deg, #7c3aed, #4f46e5, #2563eb); background-size: 200% 200%; animation: shift 5s ease infinite, glow 2.5s ease-in-out infinite; transition: transform 0.2s ease; }
+  .buy-btn:hover { transform: translateY(-2px) scale(1.03); }
+  @keyframes shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  @keyframes glow { 0%, 100% { box-shadow: 0 4px 15px rgba(124, 58, 237, 0.5); } 50% { box-shadow: 0 6px 25px rgba(37, 99, 235, 0.8); } }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { z-index: 10; }
+</style>
+</head>
+<body class="bg-slate-900 select-none">
+
+<div id="map"></div>
+
+<!-- Üst Kontrol ve Satış Çubuğu -->
+<div class="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-col items-center gap-3 p-3 sm:p-4">
+  <div class="flex w-full max-w-6xl flex-wrap items-center justify-between gap-2">
+    
+    <!-- Arama Kutusu -->
+    <div class="pointer-events-auto relative w-full sm:w-80 md:w-96">
+      <div class="glass flex items-center rounded-2xl px-3.5 py-2.5 shadow-xl">
+        <span class="mr-2 text-lg">🔍</span>
+        <input id="searchInput" type="text" autocomplete="off" class="w-full bg-transparent text-sm font-semibold placeholder-slate-400 focus:outline-none" placeholder="Search city, landmark or address...">
+        <button id="clearSearch" class="hidden text-slate-400 hover:text-slate-600 ml-1">✕</button>
+      </div>
+      <ul id="searchResults" class="glass mt-1.5 hidden max-h-60 w-full overflow-y-auto rounded-2xl p-1.5 shadow-2xl text-sm"></ul>
+    </div>
+
+    <!-- Ortada Yüzen Satın Alma Butonu -->
+    <div class="pointer-events-auto order-last w-full text-center sm:order-none sm:w-auto">
+      <a href="https://gumroad.com" target="_blank" rel="noopener noreferrer" class="buy-btn inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-extrabold text-white shadow-lg">
+        🚀 Buy via Gumroad ($2)
+      </a>
+    </div>
+
+    <!-- Sağ Üst: Dil & Tema -->
+    <div class="pointer-events-auto flex items-center gap-2 ml-auto sm:ml-0">
+      <button id="themeToggle" class="glass flex h-10 w-10 items-center justify-center rounded-full text-lg shadow-lg transition hover:scale-105" title="Toggle Theme">🌙</button>
+      <div class="glass flex items-center rounded-full px-3 py-2 shadow-lg">
+        <span class="mr-1 text-sm">🌐</span>
+        <select id="langSel" class="bg-transparent text-xs font-bold focus:outline-none cursor-pointer">
+          <option value="en" class="text-slate-900">English</option>
+          <option value="tr" class="text-slate-900">Türkçe</option>
+          <option value="es" class="text-slate-900">Español</option>
+          <option value="de" class="text-slate-900">Deutsch</option>
+          <option value="fr" class="text-slate-900">Français</option>
+          <option value="ar" class="text-slate-900">العربية</option>
+          <option value="ru" class="text-slate-900">Русский</option>
+          <option value="zh" class="text-slate-900">中文</option>
+          <option value="ja" class="text-slate-900">日本語</option>
+          <option value="pt" class="text-slate-900">Português</option>
+          <option value="it" class="text-slate-900">Italiano</option>
+          <option value="hi" class="text-slate-900">हिन्दी</option>
+          <option value="ko" class="text-slate-900">한국어</option>
+          <option value="nl" class="text-slate-900">Nederlands</option>
+          <option value="pl" class="text-slate-900">Polski</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hızlı Şehir Keşif Çubuğu -->
+  <div class="pointer-events-auto flex w-full max-w-4xl items-center gap-2 overflow-x-auto no-scrollbar py-1 px-1">
+    <button onclick="flyToCity(28.9784, 41.0082, 15.5, 65, -20)" class="glass shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-md transition hover:scale-105">🕌 İstanbul</button>
+    <button onclick="flyToCity(32.8369, 39.9255, 15.5, 62, 15)" class="glass shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-md transition hover:scale-105">🏛️ Ankara</button>
+    <button onclick="flyToCity(-73.9857, 40.7484, 15.8, 68, -25)" class="glass shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-md transition hover:scale-105">🗽 New York</button>
+    <button onclick="flyToCity(139.7454, 35.6586, 15.6, 65, 30)" class="glass shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-md transition hover:scale-105">🗼 Tokyo</button>
+    <button onclick="flyToCity(2.2945, 48.8584, 15.6, 64, 10)" class="glass shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-md transition hover:scale-105">🥖 Paris</button>
+    <button onclick="flyToCity(-0.1276, 51.5072, 15.5, 60, -15)" class="glass shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-md transition hover:scale-105">🎡 London</button>
+    <button onclick="flyToCity(55.2744, 25.1972, 15.7, 68, 40)" class="glass shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-md transition hover:scale-105">🏙️ Dubai</button>
+  </div>
+</div>
+
+<!-- Sağ Alt: 2D / 3D Kamera Kontrolleri -->
+<div class="fixed bottom-8 right-3 z-20 flex flex-col gap-2 sm:right-4">
+  <button id="toggle3D" class="glass flex items-center justify-center gap-1.5 rounded-2xl px-4 py-3 text-xs font-extrabold shadow-xl transition hover:scale-105 active:scale-95">
+    <span id="icon3D" class="text-base">🏢</span>
+    <span id="label3D">3D View</span>
+  </button>
+  <button id="resetNorth" class="glass flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold shadow-xl transition hover:scale-105 active:scale-95">
+    🧭 <span id="labelReset">Reset North</span>
+  </button>
+</div>
+
+<script>
+const T = {
+  en: { ph: 'Search city, landmark or address...', v3d: '3D View', v2d: '2D Top View', rst: 'Reset North', nores: 'No location found' },
+  tr: { ph: 'Şehir, mekan veya adres ara...', v3d: '3D Görünüm', v2d: '2D Kuşbakışı', rst: 'Kuzeye Dön', nores: 'Konum bulunamadı' },
+  es: { ph: 'Buscar ciudad, lugar o dirección...', v3d: 'Vista 3D', v2d: 'Vista 2D', rst: 'Restablecer Norte', nores: 'Ubicación no encontrada' },
+  de: { ph: 'Stadt, Ort oder Adresse suchen...', v3d: '3D-Ansicht', v2d: '2D-Ansicht', rst: 'Nach Norden', nores: 'Kein Ort gefunden' },
+  fr: { ph: 'Rechercher une ville ou adresse...', v3d: 'Vue 3D', v2d: 'Vue 2D', rst: 'Nord', nores: 'Aucun lieu trouvé' },
+  ar: { ph: 'ابحث عن مدينة أو معلم أو عنوان...', v3d: 'عرض ثلاثي الأبعاد', v2d: 'عرض ثنائي الأبعاد', rst: 'إعادة ضبط الشمال', nores: 'لم يتم العثور على موقع' },
+  ru: { ph: 'Поиск города, места или адреса...', v3d: '3D вид', v2d: '2D вид', rst: 'На север', nores: 'Ничего не найдено' },
+  zh: { ph: '搜索城市、地标或地址...', v3d: '3D 视图', v2d: '2D 俯视图', rst: '重置正北', nores: '未找到位置' },
+  ja: { ph: '都市、ランドマーク、住所を検索...', v3d: '3D表示', v2d: '2D表示', rst: '北を向く', nores: '場所が見つかりません' },
+  pt: { ph: 'Pesquisar cidade, local ou endereço...', v3d: 'Visão 3D', v2d: 'Visão 2D', rst: 'Norte', nores: 'Local não encontrado' },
+  it: { ph: 'Cerca città, luogo o indirizzo...', v3d: 'Vista 3D', v2d: 'Vista 2D', rst: 'Nord', nores: 'Nessun risultato' },
+  hi: { ph: 'शहर, स्थान या पता खोजें...', v3d: '3D दृश्य', v2d: '2D दृश्य', rst: 'उत्तर की ओर', nores: 'कोई स्थान नहीं मिला' },
+  ko: { ph: '도시, 랜드마크 또는 주소 검색...', v3d: '3D 보기', v2d: '2D 보기', rst: '북쪽으로 초기화', nores: '위치를 찾을 수 없습니다' },
+  nl: { ph: 'Zoek stad, plaats of adres...', v3d: '3D-weergave', v2d: '2D-weergave', rst: 'Noorden', nores: 'Geen locatie gevonden' },
+  pl: { ph: 'Szukaj miasta, miejsca lub adresu...', v3d: 'Widok 3D', v2d: 'Widok 2D', rst: 'Północ', nores: 'Nie znaleziono lokalizacji' }
+};
+
+let currentLang = 'en';
+let isDark = false;
+let is3D = true;
+
+const STYLES = {
+  light: 'https://openfreemap.org',
+  dark: 'https://cartocdn.com'
+};
+
+// MapLibre GL Başlatma (GPU & 60 FPS Optimizasyonlu)
+const map = new maplibregl.Map({
+  container: 'map',
+  style: STYLES.light,
+  center: [28.9784, 41.0082], // İstanbul başlangıç
+  zoom: 15.2,
+  pitch: 62,
+  bearing: -20,
+  maxPitch: 75,
+  antialias: true
+});
+
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
+
+// 3D Bina Yükseltileri ve Gün Işığı Gölgelendirme Katmanı
+function add3DBuildings() {
+  if (map.getLayer('3d-buildings')) return;
+  
+  const layers = map.getStyle().layers;
+  let labelLayerId;
+  for (let i = 0; i < layers.length; i++) {
+    if (layers[i].type === 'symbol' && layers[i].layout && layers[i].layout['text-field']) {
+      labelLayerId = layers[i].id;
+      break;
+    }
+  }
+
+  // Kaynak adını dinamik bul (OpenFreeMap veya Carto)
+  const sources = Object.keys(map.getStyle().sources);
+  const vectorSource = sources.find(s => map.getStyle().sources[s].type === 'vector');
 
