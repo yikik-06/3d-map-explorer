@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Interactive 2D/3D World Map Explorer</title>
 <script src="https://tailwindcss.com"></script>
-<link href="https://unpkg.com" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com">
 <script src="https://unpkg.com"></script>
-<link href="https://googleapis.com" rel="stylesheet">
+<link rel="stylesheet" href="https://googleapis.com">
 <style>
   body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; margin: 0; padding: 0; overflow: hidden; }
   #map { position: absolute; top: 0; bottom: 0; width: 100%; height: 100%; }
@@ -25,11 +25,9 @@
 
 <div id="map"></div>
 
-<!-- Üst Kontrol ve Satış Çubuğu -->
 <div class="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-col items-center gap-3 p-3 sm:p-4">
   <div class="flex w-full max-w-6xl flex-wrap items-center justify-between gap-2">
     
-    <!-- Arama Kutusu -->
     <div class="pointer-events-auto relative w-full sm:w-80 md:w-96">
       <div class="glass flex items-center rounded-2xl px-3.5 py-2.5 shadow-xl">
         <span class="mr-2 text-lg">🔍</span>
@@ -39,14 +37,12 @@
       <ul id="searchResults" class="glass mt-1.5 hidden max-h-60 w-full overflow-y-auto rounded-2xl p-1.5 shadow-2xl text-sm"></ul>
     </div>
 
-    <!-- Ortada Yüzen Satın Alma Butonu -->
     <div class="pointer-events-auto order-last w-full text-center sm:order-none sm:w-auto">
       <a href="https://gumroad.com" target="_blank" rel="noopener noreferrer" class="buy-btn inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-extrabold text-white shadow-lg">
         🚀 Buy via Gumroad ($2)
       </a>
     </div>
 
-    <!-- Sağ Üst: Dil & Tema -->
     <div class="pointer-events-auto flex items-center gap-2 ml-auto sm:ml-0">
       <button id="themeToggle" class="glass flex h-10 w-10 items-center justify-center rounded-full text-lg shadow-lg transition hover:scale-105" title="Toggle Theme">🌙</button>
       <div class="glass flex items-center rounded-full px-3 py-2 shadow-lg">
@@ -72,7 +68,6 @@
     </div>
   </div>
 
-  <!-- Hızlı Şehir Keşif Çubuğu -->
   <div class="pointer-events-auto flex w-full max-w-4xl items-center gap-2 overflow-x-auto no-scrollbar py-1 px-1">
     <button onclick="flyToCity(28.9784, 41.0082, 15.5, 65, -20)" class="glass shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-md transition hover:scale-105">🕌 İstanbul</button>
     <button onclick="flyToCity(32.8369, 39.9255, 15.5, 62, 15)" class="glass shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-md transition hover:scale-105">🏛️ Ankara</button>
@@ -84,7 +79,6 @@
   </div>
 </div>
 
-<!-- Sağ Alt: 2D / 3D Kamera Kontrolleri -->
 <div class="fixed bottom-8 right-3 z-20 flex flex-col gap-2 sm:right-4">
   <button id="toggle3D" class="glass flex items-center justify-center gap-1.5 rounded-2xl px-4 py-3 text-xs font-extrabold shadow-xl transition hover:scale-105 active:scale-95">
     <span id="icon3D" class="text-base">🗺️</span>
@@ -163,3 +157,8 @@ function add3DBuildings() {
   map.addLayer({
     'id': '3d-buildings',
     'source': vectorSource,
+    'source-layer': 'building',
+    'type': 'fill-extrusion',
+    'minzoom': 14.2,
+    'paint': {
+      'fill-extrusion-color': isDark
